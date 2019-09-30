@@ -1,5 +1,6 @@
 import os
 import base64
+import copy
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.backends import default_backend
@@ -40,6 +41,56 @@ KDF = PBKDF2HMAC(
 COOKIE_KEY = base64.urlsafe_b64encode(KDF.derive(CONFIG['cookie_key']))
 FERNET = Fernet(COOKIE_KEY)
 
+DISPLAY_ATTRS = [
+    {
+        "a": "uid",
+        "multi": "true",
+        "edit": "false",
+    },
+    {
+        "a": "uidNumber",
+        "multi": "false",
+        "edit": "false",
+    },
+    {
+        "a": "gidNumber",
+        "multi": "false",
+        "edit": "false",
+    },
+    {
+        "a": "homeDirectory",
+        "multi": "false",
+        "edit": "false",
+    },
+    {
+        "a": "mail",
+        "multi": "true",
+        "edit": "false",
+    },
+    {
+        "a": "displayName",
+        "multi": "false",
+        "edit": "true",
+    },
+    {
+        "a": "legalName",
+        "multi": "false",
+        "edit": "true",
+    },
+    {
+        "a": "loginShell",
+        "multi": "false",
+        "edit": "false",
+    },
+    {
+        "a": "nsSshPublicKey",
+        "multi": "true",
+        "edit": "true",
+    },
+]
+
+GET_DISPLAY_ATTRS = [ x["a"] for x in DISPLAY_ATTRS ]
+
 def _get_ds_instance(ldapurl, binddn, password):
     inst = DirSrv(verbose=True)
     inst.remote_simple_allocate(ldapurl, binddn, password)
@@ -66,11 +117,12 @@ def _bind_dn(ldapurl, binddn, password):
     inst.unbind_s()
     return True
 
-@app.route('/')
+@app.route('/', methods=['GET', 'POST'])
 def index():
     # How to handle no auth?
     if 'dn' not in session:
         return redirect(url_for('login'))
+    print("Got: %s" % request.json)
 
     # Check and handle no dn/password still ...
     dn = session['dn']
@@ -81,24 +133,27 @@ def index():
     token = FERNET.decrypt(enc_token).decode()
     app.logger.debug(f'{dn}, {token}')
 
+    inst = _get_ds_instance(CONFIG['ldapurl'], dn, token)
     try:
-        inst = _get_ds_instance(CONFIG['ldapurl'], dn, token)
         inst.open()
+    except e:
+        print("ruh roh")
+        print(e)
+    finally:
+        # TODO
+        pass
+
+    try:
         nsaccts = nsUserAccounts(inst, CONFIG['basedn'], rdn=None)
         acct = nsaccts.get(dn=dn)
-        deets = acct.get_attrs_vals_utf8([
-            'cn',
-            'uid',
-            'mail',
-            'uidNumber',
-            'gidNumber',
-            'objectClass',
-            'homeDirectory',
-            'loginShell',
-        ])
-        # TODO: Mark fields as editable/not, and also single value / multivalue.
 
-        # Do things
+        avas = acct.get_attrs_vals_utf8(GET_DISPLAY_ATTRS)
+        deets = copy.deepcopy(DISPLAY_ATTRS)
+        for x in deets:
+            vs = avas[x["a"]]
+            x.update({"v": vs})
+        print(deets)
+
     finally:
         # Need to check the state befine unbind, else we get an exception
         # if open failed.

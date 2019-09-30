@@ -2,40 +2,84 @@
 
 
 {% block content %}
-<div class="container-fluid">
-    <div class="row">
-        <div class="col-md-2 h-100 pt-2">
+<div class="container-fluid h-100">
+    <div class="row align-items-stretch">
+        <div class="col-md-2 pt-2 align-items-stretch " style="background: red">
             <nav class="nav nav-pills flex-column">
                 <a href="#" class="nav-item nav-link active">My Account</a>
             </nav>
         </div>
         <div class="col-md-6 pt-5">
-            <div class="w-75">
-                <form role="form">
+            <div class="w-75 pb-5">
+                <form role="form" id="mform">
                     <label>{{ dn }}</label>
                     <table class="table">
                         <tbody>
-                            {% for attr, values in details.items() %}
+                            {% set count = [1] %}
+                            {% for ava in details %}
+                                {% set attr = ava["a"] %}
+                                {% set multi = ava["multi"] %}
+                                {% set edit = ava["edit"] %}
                                 <tr>
                                     <div class="form-group">
                                         <td>
                                                 <label for="input{{ attr }}">{{ attr }}</label>
                                         </td>
                                         <td>
-                                            <table>
-                                                {% for value in values %}
-                                                <tr><td>
-                                                    <input class="form-control" id="{{ attr }}" value="{{ value }}">
-                                                </td></tr>
-                                                {% endfor %}
-                                            </table>
+                                            {% if multi == "true" %}
+                                                <table id="{{ attr }}" class="w-100">
+                                                    {% for value in ava["v"] %}
+                                                        {% if edit == "true" %}
+                                                            <tr id="{{ attr }}-{{ count[0] }}">
+                                                                <td>
+                                                                    <input style="display: inline-block;" class="w-75" name="{{ attr }}[]" class="form-control" value="{{ value }}">
+                                                                    <button type="button" class="btn btn-danger" onclick="ds_remove_row('{{ attr }}', {{ count[0] }})" >-</button>
+                                                                </td>
+                                                            </tr>
+                                                            {% if count.append(count.pop() + 1) %}{% endif %}
+                                                        {% else %}
+                                                            <tr id="{{ attr }}-{{ count[0] }}">
+                                                                <td>
+                                                                    <p>{{ value }}</p>
+                                                                </td>
+                                                            </tr>
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                </table>
+                                                {% if edit == "true" %}
+                                                    <div class="d-flex justify-content-end">
+                                                        <button type="button" class="btn btn-info" onclick="ds_add_row('{{ attr }}')" >+</button>
+                                                    </div>
+                                                {% endif %}
+                                            {% else %}
+                                                <table id="{{ attr }}" class="w-100">
+                                                    {% if ava["v"]|count == 0 %}
+                                                        {% set value = "" %}
+                                                    {% else %}
+                                                        {% set value = ava["v"][0] %}
+                                                    {% endif %}
+                                                        {% if edit == "true" %}
+                                                            <tr id="{{ attr }}-{{ count[0] }}">
+                                                                <td>
+                                                                    <input style="display: inline-block;" class="w-75" name="{{ attr }}[]" class="form-control" value="{{ value }}">
+                                                                </td>
+                                                            </tr>
+                                                        {% else %}
+                                                            <tr id="{{ attr }}-{{ count[0] }}">
+                                                                <td>
+                                                                    <p>{{ value }}</p>
+                                                                </td>
+                                                            </tr>
+                                                        {% endif %}
+                                                </table>
+                                            {% endif %}
                                         </td>
                                     </div>
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
-                    <button type="submit" class="btn btn-primary">
+                    <button type="button" class="btn btn-success" onclick="ds_submit_form()">
                         Submit
                     </button>
                 </form>
@@ -50,7 +94,45 @@
     </div>
 </div>
 
+<script>
 
+var ds_max_row_counter = {{ count[0] }};
+
+function ds_add_row(attr) {
+    ds_max_row_counter++;
+    $("#" + attr).append(`
+        <tr id="${attr}-${ds_max_row_counter}">
+            <td>
+                <input style="display: inline-block;" class="w-75" name="${attr}[]" class="form-control" value="">
+                <button type="button" class="btn btn-danger" onclick="ds_remove_row('${attr}', ${ds_max_row_counter})" >-</button>
+            </td>
+        </tr>
+
+    `);
+}
+
+function ds_remove_row(attr, lnum) {
+    $("#" + attr + "-" + lnum).html('');
+}
+
+function ds_submit_form() {
+    console.log("start fn");
+    var formData = JSON.stringify($("#mform").serializeArray());
+    console.log(formData);
+    $.ajax({
+      type: "POST",
+      url: "",
+      data: formData,
+      success: function(){
+        console.log("Did the thing");
+      },
+      dataType: "json",
+      contentType : "application/json"
+    });
+    return false;
+}
+
+</script>
 
 {% endblock %}
 
