@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 h-100 pt-2">
+            <nav class="nav nav-pills flex-column">
+                <a href="#" class="nav-item nav-link active">My Account</a>
+            </nav>
+        </div>
+        <div class="col-md-6 pt-5">
+            <div class="w-75">
+                <form role="form">
+                    <label>{{ dn }}</label>
+                    <table class="table">
+                        <tbody>
+                            {% for attr, values in details.items() %}
+                                <tr>
+                                    <div class="form-group">
+                                        <td>
+                                                <label for="input{{ attr }}">{{ attr }}</label>
+                                        </td>
+                                        <td>
+                                            <table>
+                                                {% for value in values %}
+                                                <tr><td>
+                                                    <input class="form-control" id="{{ attr }}" value="{{ value }}">
+                                                </td></tr>
+                                                {% endfor %}
+                                            </table>
+                                        </td>
+                                    </div>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <button type="submit" class="btn btn-primary">
+                        Submit
+                    </button>
+                </form>
+            </div>
+        </div>
+        <div class="col-md-4 pt-5">
+            <h2>Account Self Service</h2>
+            <p>
+                You can edit details of your own account here.
+            </p>
+        </div>
+    </div>
+</div>
+
+
+
+{% endblock %}
+
