@@ -4,15 +4,16 @@
 {% block content %}
 <div class="container-fluid h-100">
     <div class="row align-items-stretch">
-        <div class="col-md-2 pt-2 align-items-stretch " style="background: red">
-            <nav class="nav nav-pills flex-column">
+        <div class="col-md-2 pt-2 align-items-stretch " style="background: #70e1ec">
+            <nav class="nav nav-tabs flex-column">
                 <a href="#" class="nav-item nav-link active">My Account</a>
+                <a href="/logout" class="nav-item nav-link">Logout</a>
             </nav>
         </div>
         <div class="col-md-6 pt-5">
             <div class="w-75 pb-5">
                 <form role="form" id="mform">
-                    <label>{{ dn }}</label>
+                    <h4>Account: {{ dn }}</h4>
                     <table class="table">
                         <tbody>
                             {% set count = [1] %}
@@ -79,13 +80,16 @@
                             {% endfor %}
                         </tbody>
                     </table>
-                    <button type="button" class="btn btn-success" onclick="ds_submit_form()">
-                        Submit
-                    </button>
+                    <div class="d-flex justify-content-end">
+                        <button type="button" class="btn btn-success" onclick="ds_submit_form()">
+                            Submit
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>
         <div class="col-md-4 pt-5">
+            <div id="alertarea"></div>
             <h2>Account Self Service</h2>
             <p>
                 You can edit details of your own account here.
@@ -116,19 +120,22 @@ function ds_remove_row(attr, lnum) {
 }
 
 function ds_submit_form() {
-    console.log("start fn");
     var formData = JSON.stringify($("#mform").serializeArray());
-    console.log(formData);
     $.ajax({
-      type: "POST",
-      url: "",
+      type: "PATCH",
+      url: "/account/{{ dn }}",
       data: formData,
       success: function(){
-        console.log("Did the thing");
+        $("#alertarea").append(`
+            <div class="alert alert-success" role="alert">
+                Successfully modified account at time!
+            </div>
+        `);
       },
       dataType: "json",
       contentType : "application/json"
     });
+    // According to someone this prevents the page reload?
     return false;
 }
 

@@ -117,31 +117,91 @@ def _bind_dn(ldapurl, binddn, password):
     inst.unbind_s()
     return True
 
-@app.route('/', methods=['GET', 'POST'])
-def index():
-    # How to handle no auth?
-    if 'dn' not in session:
+@app.errorhandler(404)
+@app.route('/notfound')
+def notfound(arg):
+    return render_template('notfound.html')
+
+@app.route('/error')
+def error():
+    return render_template('error.html'), 500
+
+@app.route('/account/<req_dn>', methods=['PATCH'])
+def account_dn_update(req_dn):
+    # I don't think this is correct for a post, because we can't redirect
+    # the main page. We may need to return a status code the ajax can interpret
+    try:
+        dn = session['dn']
+        enc_token = session['token']
+        app.logger.debug(f'{enc_token}')
+        token = FERNET.decrypt(enc_token).decode()
+    except Exception as e:
+        app.logger.debug(e)
+        app.logger.error('Failed to decrypt auth token or get account details.')
+        # TODO: Put a session invalid message here.
         return redirect(url_for('login'))
+
     print("Got: %s" % request.json)
 
-    # Check and handle no dn/password still ...
-    dn = session['dn']
-    enc_token = session['token']
-    app.logger.debug(f'{enc_token}')
-    # Decrypt and turn to utf8
-    # TODO: Handle decrypt failure.
-    token = FERNET.decrypt(enc_token).decode()
+    # Transform the request to the state dict expected by lib389
+    state = {}
+    for v in request.json:
+        # This is a dict of { name, value }
+        # First strip the [] from name.
+        attr_name = v["name"].replace('[]', '')
+        # Now get the value
+        value = v["value"]
+        # Create at least an empty list, needed for purging.
+        l = state.setdefault(attr_name, [])
+        if value != '':
+            l.append(value)
+    app.logger.debug(state)
+
+    # Setup the ldap connection (if possible)
+    inst = _get_ds_instance(CONFIG['ldapurl'], dn, token)
+    try:
+        inst.open()
+    # except Exception as e:
+    #     app.logger.debug(e)
+    #     return '', 500
+    finally:
+        pass
+
+    try:
+        nsaccts = nsUserAccounts(inst, CONFIG['basedn'], rdn=None)
+        acct = nsaccts.get(dn=req_dn)
+        acct.ensure_attr_state(state)
+    # except Exception as e:
+    #     app.logger.debug(e)
+    #     return '', 500
+    finally:
+        inst.unbind_s()
+
+    return '', 200
+
+@app.route('/', methods=['GET'])
+def index():
+    # Are they authenticated?
+    try:
+        dn = session['dn']
+        enc_token = session['token']
+        app.logger.debug(f'{enc_token}')
+        token = FERNET.decrypt(enc_token).decode()
+    except Exception as e:
+        app.logger.debug(e)
+        app.logger.error('Failed to decrypt auth token or get account details.')
+        # TODO: Put a session invalid message here.
+        return redirect(url_for('login'))
+
+
     app.logger.debug(f'{dn}, {token}')
 
     inst = _get_ds_instance(CONFIG['ldapurl'], dn, token)
     try:
         inst.open()
-    except e:
-        print("ruh roh")
-        print(e)
-    finally:
-        # TODO
-        pass
+    except Exception as e:
+        app.logger.debug(e)
+        return redirect(url_for('error'))
 
     try:
         nsaccts = nsUserAccounts(inst, CONFIG['basedn'], rdn=None)
@@ -152,33 +212,40 @@ def index():
         for x in deets:
             vs = avas[x["a"]]
             x.update({"v": vs})
-        print(deets)
+    except Exception as e:
+        app.logger.debug(e)
+        return redirect(url_for('error'))
 
     finally:
-        # Need to check the state befine unbind, else we get an exception
-        # if open failed.
+        # At this point we must have bound because if we don't an exception
+        # will be thrown in the first try/except block.
         inst.unbind_s()
 
-    return render_template('hello.html', dn=dn, details=deets)
+    return render_template('portal.html', dn=dn, details=deets)
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        app.logger.debug(request)
-        # Handle no username/password
-        name = request.form['username']
-        pw = request.form['password']
-        app.logger.debug(f'{name}, {pw}')
+        try:
+            app.logger.debug(request)
+            # Handle no username/password
+            name = request.form['username']
+            pw = request.form['password']
+            app.logger.debug(f'{name}, {pw}')
 
-        dn = _get_name_to_dn(CONFIG['ldapurl'], name, CONFIG['basedn'])
-        app.logger.debug(f'authenticating as {dn}')
+            dn = _get_name_to_dn(CONFIG['ldapurl'], name, CONFIG['basedn'])
+            app.logger.debug(f'authenticating as {dn}')
 
-        if _bind_dn(CONFIG['ldapurl'], dn, pw):
-            session['dn'] = dn
-            # Enc the pw
-            token = FERNET.encrypt(str.encode(pw))
-            session['token'] = token
-            return redirect(url_for('index'))
+            # TODO: Handle incorrect password differently.
+            if _bind_dn(CONFIG['ldapurl'], dn, pw):
+                session['dn'] = dn
+                # Enc the pw
+                token = FERNET.encrypt(str.encode(pw))
+                session['token'] = token
+                return redirect(url_for('index'))
+        except Exception as e:
+            app.logger.debug(e)
+            return redirect(url_for('error'))
     return render_template('login.html')
 
 @app.route('/logout')
@@ -187,4 +254,5 @@ def logout():
     session.pop('dn', None)
     session.pop('token', None)
     return redirect(url_for('index'))
+
 
