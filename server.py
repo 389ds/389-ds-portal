@@ -17,6 +17,7 @@ app = Flask(__name__)
 
 # Set the secret key to some random bytes. Keep this really secret!
 app.secret_key = os.urandom(16)
+# app.secret_key = b'\xb5\x97\x93~!t\x97\r\x1e\xfd\xea\xf8\xe9\xd5\x91\xb0'
 
 # url_for('static', filename='css/bootstrap.min.css')
 # url_for('static', filename='js/bootstrap.min.js')
