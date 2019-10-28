@@ -27,10 +27,10 @@
                                                 <label for="input{{ attr }}">{{ attr }}</label>
                                         </td>
                                         <td>
-                                            {% if multi == "true" %}
+                                            {% if multi %}
                                                 <table id="{{ attr }}" class="w-100">
                                                     {% for value in ava["v"] %}
-                                                        {% if edit == "true" %}
+                                                        {% if edit %}
                                                             <tr id="{{ attr }}-{{ count[0] }}">
                                                                 <td>
                                                                     <input style="display: inline-block;" class="w-75" name="{{ attr }}[]" class="form-control" value="{{ value }}">
@@ -47,7 +47,7 @@
                                                         {% endif %}
                                                     {% endfor %}
                                                 </table>
-                                                {% if edit == "true" %}
+                                                {% if edit %}
                                                     <div class="d-flex justify-content-end">
                                                         <button type="button" class="btn btn-info" onclick="ds_add_row('{{ attr }}')" >+</button>
                                                     </div>
@@ -59,7 +59,7 @@
                                                     {% else %}
                                                         {% set value = ava["v"][0] %}
                                                     {% endif %}
-                                                        {% if edit == "true" %}
+                                                        {% if edit %}
                                                             <tr id="{{ attr }}-{{ count[0] }}">
                                                                 <td>
                                                                     <input style="display: inline-block;" class="w-75" name="{{ attr }}[]" class="form-control" value="{{ value }}">
