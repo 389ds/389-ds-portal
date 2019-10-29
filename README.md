@@ -60,6 +60,12 @@ Once installed, in the 389-ds-portal directory run:
 
     ./devel.sh
 
+For Fedora/RHEL testing (not in a container) you need to create virtual environment to ensure python3 is used:
+
+    $ python3 -m venv venv
+    $ source venv/bin/activate
+    (venv) pip install -r requirements.txt
+    (venv) ./devel.sh
 
 Obviously there is some work to be done around configuring this project!!!
 
